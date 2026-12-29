@@ -1,0 +1,94 @@
+#Import libraries
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.impute import SimpleImputer
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, HistGradientBoostingClassifier
+from sklearn.metrics import (f1_score, accuracy_score, roc_auc_score)
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+#lokasi data
+df = pd.read_csv("C:/Users/User/Documents/synthetic_personal_finance_dataset.csv", sep=";")
+
+#tandai fitur dan target dan buang kolom yg ga perlu
+target_columns = "has_loan"
+feature_columns = [
+   "loan_type",
+    "loan_amount_usd",
+    "loan_term_months",
+    "monthly_emi_usd",
+    "loan_interest_rate_pct", 
+]
+extra_drop_cols = ["user_id", "record_date"]
+drop_columns = [target_columns] + [
+    c for c in (feature_columns + extra_drop_cols) if c in df.columns
+]
+x = df.drop(columns=drop_columns)
+y = df[target_columns].map({"No": 0, "Yes": 1})
+
+
+#split data train 
+X_train, X_test, y_train, y_test = train_test_split(
+    x,
+    y,
+    test_size=0.2,
+    random_state=428,
+    stratify=y,
+)
+
+# Definisikan kolom numerik & kategorikal secara eksplisit dari X_train
+num_cols = X_train.select_dtypes(include=np.number).columns.tolist()
+cat_cols = X_train.select_dtypes(exclude=np.number).columns.tolist()
+
+print(f"Jumlah baris train: {len(X_train)} | test: {len(X_test)}")
+print(f"Jumlah num_cols ({len(num_cols)}): {num_cols}")
+print(f"Jumlah cat_cols ({len(cat_cols)}): {cat_cols}")
+
+#Pipeline preprocessing terpisah per tipe kolom
+numeric_pipe = Pipeline(
+    steps=[
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ]
+)
+categorical_pipe = Pipeline(
+    steps=[
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("onehot", OneHotEncoder(handle_unknown="ignore")),
+    ]
+)
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("num", numeric_pipe, num_cols),
+        ("cat", categorical_pipe, cat_cols),
+    ],
+    remainder="drop",
+)
+model = {
+    "Logistic Regression": LogisticRegression(max_iter=1000,random_state=428),
+    "Random Forest": RandomForestClassifier(random_state=428),
+    "Gradient Boosting": GradientBoostingClassifier(random_state=428),
+    "HistGradientBoosting": HistGradientBoostingClassifier(random_state=428),
+}
+#Latih & nilai satu per satu di data yang sama
+hasil = []
+for nama, model in model.items():
+    pipe = Pipeline([("prep", preprocessor), ("model", model)])
+    pipe.fit(X_train, y_train)
+
+    y_pred = pipe.predict(X_test)
+    y_proba = pipe.predict_proba(X_test)[:, 1]
+
+    hasil.append({
+        "model": nama,
+        "accuracy": round(accuracy_score(y_test, y_pred), 4),
+        "f1": round(float(f1_score(y_test, y_pred)), 4),
+        "roc_auc": round(roc_auc_score(y_test, y_proba), 4),
+    })
+
+tabel_hasil = pd.DataFrame(hasil).sort_values("roc_auc", ascending=False)
+print(tabel_hasil.to_string(index=False))

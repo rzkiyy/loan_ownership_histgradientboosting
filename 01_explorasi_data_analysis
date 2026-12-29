@@ -1,0 +1,37 @@
+#import library
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import sklearn 
+
+#EDA 
+df = pd.read_csv("C:/Users/UseR/Documents/synthetic_personal_finance_dataset.csv", sep=";")
+print("shape:", df.shape)
+print("\nmissing value:\n", df.isna().sum())
+print("\ndupliacate:\n", df.duplicated().sum())
+print("\nDtypes:\n", df.dtypes.value_counts())
+
+num_cols = df.select_dtypes(include=np.number).columns
+summary = df[num_cols].describe().T[["min", "max", "mean", "50%", "std"]]
+summary["skew"] = df[num_cols].skew()
+print("\nSummary numeric:\n", summary.sort_values("skew", ascending=False).head(8))
+ 
+# leakage data
+# 1. Cek apakah loan_type kosong selalu berpasangan dengan has_loan == "No"
+ct = pd.crosstab(
+    df["has_loan"],
+    df["loan_type"].fillna("MISSING"),
+    margins=True
+)
+print("\nCrosstab has_loan vs loan_type:\n", ct)
+
+# 2. Cek apakah kolom pinjaman lain bernilai 0 saat has_loan == "No"
+kolom_pinjaman = [
+    "loan_amount_usd",
+    "loan_term_months",
+    "monthly_emi_usd",
+    "loan_interest_rate_pct",
+]
+ada_kolom = [k for k in kolom_pinjaman if k in df.columns]
+print("\nRata-rata & max fitur pinjaman per has_loan:")
+print(df.groupby("has_loan")[ada_kolom].agg(["min", "mean", "max"]))

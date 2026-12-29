@@ -1,0 +1,265 @@
+from pathlib import Path
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+# Data hasil run terakhir (03, 04, 05)
+comp_df = pd.DataFrame(
+    {
+        "model": [
+            "HistGradientBoosting",
+            "Gradient Boosting",
+            "Random Forest",
+            "Logistic Regression",
+        ],
+        "accuracy": [0.9994, 0.9994, 0.9994, 0.9635],
+        "f1": [0.9992, 0.9992, 0.9992, 0.9522],
+        "roc_auc": [0.9991, 0.9989, 0.9988, 0.9951],
+    }
+)
+
+cm = np.array([[3886, 0], [4, 2595]])
+
+perm_df = pd.DataFrame(
+    {
+        "feature": [
+            "debt_to_income_ratio",
+            "savings_to_income_ratio",
+            "savings_usd",
+            "age",
+            "employment_status",
+            "monthly_expenses_usd",
+            "credit_score",
+            "gender",
+            "region",
+            "job_title",
+            "monthly_income_usd",
+            "education_level",
+        ],
+        "importance_mean": [
+            4.999742e-01,
+            4.309528e-05,
+            3.799613e-05,
+            3.412473e-05,
+            6.673456e-06,
+            6.297208e-06,
+            5.217970e-06,
+            -2.574330e-07,
+            -7.593779e-05,
+            -7.652692e-05,
+            -1.346523e-04,
+            -1.373504e-04,
+        ],
+    }
+).sort_values("importance_mean", ascending=True)
+
+fair_emp = pd.DataFrame(
+    {
+        "group": ["Student", "Employed", "Self-employed", "Unemployed"],
+        "pred_yes_rate": [0.3438, 0.4004, 0.4159, 0.4269],
+    }
+)
+
+# Palet utama: Merah, Biru, Kuning
+MERAH = "#ef4444"
+BIRU = "#2563eb"
+KUNING = "#eab308"
+ABU = "#94a3b8"
+BG_LIGHT = "#f8fafc"
+TEXT_DARK = "#0f172a"
+
+plt.rcParams.update(
+    {
+        "figure.facecolor": BG_LIGHT,
+        "axes.facecolor": "#ffffff",
+        "axes.edgecolor": "#cbd5e1",
+        "axes.labelcolor": TEXT_DARK,
+        "xtick.color": TEXT_DARK,
+        "ytick.color": TEXT_DARK,
+        "text.color": TEXT_DARK,
+        "font.size": 10,
+    }
+)
+
+out_dir = Path(__file__).resolve().parent / "output"
+out_dir.mkdir(parents=True, exist_ok=True)
+
+# ---------------------------------------------------------
+# 1. Perbandingan Model
+# ---------------------------------------------------------
+fig, ax = plt.subplots(figsize=(10.5, 5.8), dpi=160)
+x = np.arange(len(comp_df))
+w = 0.25
+
+b_roc = ax.bar(x - w, comp_df["roc_auc"], width=w, label="ROC-AUC", color=BIRU)
+b_f1 = ax.bar(x, comp_df["f1"], width=w, label="F1-score", color=KUNING)
+b_acc = ax.bar(x + w, comp_df["accuracy"], width=w, label="Accuracy", color=MERAH)
+
+ax.set_ylim(0.93, 1.012)
+ax.set_xticks(x)
+ax.set_xticklabels(comp_df["model"])
+ax.set_ylabel("Skor Evaluasi")
+ax.set_title(
+    "06a. Perbandingan Performa Model Klasifikasi has_loan (n = 6.485)",
+    fontsize=13,
+    fontweight="bold",
+    pad=12,
+)
+ax.legend(frameon=True, facecolor="#ffffff", edgecolor="#e2e8f0", loc="lower right")
+ax.grid(axis="y", linestyle="--", alpha=0.35, color=ABU)
+
+for bars in (b_roc, b_f1, b_acc):
+    for bar in bars:
+        h = bar.get_height()
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            h + 0.0025,
+            f"{h:.4f}",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+            fontweight="bold",
+        )
+
+plt.tight_layout()
+path_a = out_dir / "06a_grafik_perbandingan_model.png"
+plt.savefig(path_a, dpi=160, facecolor=BG_LIGHT)
+plt.close(fig)
+
+# ---------------------------------------------------------
+# 2. Finalisasi Pipeline Model Terpilih
+# ---------------------------------------------------------
+fig, (ax_cm, ax_kpi) = plt.subplots(
+    1, 2, figsize=(11, 5.2), dpi=160, gridspec_kw={"width_ratios": [1.35, 1]}
+)
+
+im = ax_cm.imshow(cm, cmap="Blues")
+ax_cm.set_xticks([0, 1])
+ax_cm.set_yticks([0, 1])
+ax_cm.set_xticklabels(["Pred: No (0)", "Pred: Yes (1)"])
+ax_cm.set_yticklabels(["Aktual: No (0)", "Aktual: Yes (1)"])
+ax_cm.set_title("Confusion Matrix (Test Set)", fontweight="bold", pad=10)
+
+cell_labels = [
+    ["TN\n3886", "FP\n0"],
+    ["FN\n4", "TP\n2595"],
+]
+for i in range(2):
+    for j in range(2):
+        val = cm[i, j]
+        txt_col = "#ffffff" if val > 2000 else MERAH
+        ax_cm.text(
+            j,
+            i,
+            cell_labels[i][j],
+            ha="center",
+            va="center",
+            fontsize=13,
+            fontweight="bold",
+            color=txt_col,
+        )
+fig.colorbar(im, ax=ax_cm, fraction=0.046, pad=0.04)
+
+metrics_names = ["ROC-AUC", "F1-score", "Accuracy"]
+metrics_vals = [0.9991, 0.9992, 0.9994]
+bars_kpi = ax_kpi.barh(
+    metrics_names,
+    metrics_vals,
+    color=[BIRU, KUNING, MERAH],
+    height=0.52,
+)
+ax_kpi.set_xlim(0.95, 1.005)
+ax_kpi.invert_yaxis()
+ax_kpi.set_title("Skor Final Pipeline", fontweight="bold", pad=10)
+ax_kpi.grid(axis="x", linestyle="--", alpha=0.35, color=ABU)
+for bar in bars_kpi:
+    w_val = bar.get_width()
+    ax_kpi.text(
+        w_val + 0.0012,
+        bar.get_y() + bar.get_height() / 2,
+        f"{w_val:.4f}",
+        va="center",
+        fontsize=9.5,
+        fontweight="bold",
+    )
+
+fig.suptitle(
+    "06b. Finalisasi Model: HistGradientBoostingClassifier (final_hasloan_pipeline.joblib)",
+    fontsize=13,
+    fontweight="bold",
+    y=0.98,
+)
+plt.tight_layout(rect=[0, 0, 1, 0.93])
+path_b = out_dir / "06b_grafik_finalisasi_pipeline.png"
+plt.savefig(path_b, dpi=160, facecolor=BG_LIGHT)
+plt.close(fig)
+
+# ---------------------------------------------------------
+# 3. Interpretasi & Fairness Data
+# ---------------------------------------------------------
+fig, (ax_imp, ax_fair) = plt.subplots(1, 2, figsize=(13.5, 5.8), dpi=160)
+
+imp_colors = [
+    MERAH if v > 0.1 else (BIRU if v > 0 else KUNING)
+    for v in perm_df["importance_mean"]
+]
+ax_imp.barh(
+    perm_df["feature"],
+    perm_df["importance_mean"],
+    color=imp_colors,
+    height=0.68,
+)
+ax_imp.set_xscale("symlog", linthresh=1e-5)
+ax_imp.axvline(0, color="#475569", linewidth=1)
+ax_imp.set_title("Permutation Importance (Δ ROC-AUC)", fontweight="bold", pad=10)
+ax_imp.set_xlabel("Mean Importance (symlog)")
+ax_imp.grid(axis="x", linestyle="--", alpha=0.35, color=ABU)
+
+fair_colors = [KUNING, BIRU, BIRU, MERAH]
+bars_fair = ax_fair.bar(
+    fair_emp["group"],
+    fair_emp["pred_yes_rate"],
+    color=fair_colors,
+    width=0.58,
+)
+rata_rata = fair_emp["pred_yes_rate"].mean()
+ax_fair.axhline(
+    rata_rata,
+    color=TEXT_DARK,
+    linestyle="--",
+    linewidth=1.2,
+    label=f"Rata-rata ({rata_rata:.4f})",
+)
+ax_fair.set_ylim(0, 0.52)
+ax_fair.set_ylabel("Predicted Positive Rate (pred_yes_rate)")
+ax_fair.set_title("Fairness Audit: employment_status", fontweight="bold", pad=10)
+ax_fair.legend(frameon=True, facecolor="#ffffff", edgecolor="#e2e8f0")
+ax_fair.grid(axis="y", linestyle="--", alpha=0.35, color=ABU)
+
+for bar in bars_fair:
+    h = bar.get_height()
+    ax_fair.text(
+        bar.get_x() + bar.get_width() / 2,
+        h + 0.012,
+        f"{h:.4f}",
+        ha="center",
+        va="bottom",
+        fontsize=9,
+        fontweight="bold",
+    )
+
+fig.suptitle(
+    "06c. Interpretasi Fitur & Audit Fairness Subkelompok",
+    fontsize=13,
+    fontweight="bold",
+    y=0.98,
+)
+plt.tight_layout(rect=[0, 0, 1, 0.93])
+path_c = out_dir / "06c_grafik_interpretasi_fairness.png"
+plt.savefig(path_c, dpi=160, facecolor=BG_LIGHT)
+plt.close(fig)
+
+print("Tersimpan:")
+print("-", path_a)
+print("-", path_b)
+print("-", path_c)

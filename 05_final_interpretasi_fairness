@@ -1,0 +1,94 @@
+from pathlib import Path
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import confusion_matrix, roc_auc_score
+from sklearn.model_selection import train_test_split
+
+# 1. Muat pipeline final yang sudah disimpan di tahap 04
+base_dir = Path(__file__).resolve().parent
+model_path = base_dir / "final_hasloan_pipeline.joblib"
+final_pipeline = joblib.load(model_path)
+
+# 1. Baca data & buang kolom bocor
+df = pd.read_csv("C:/Users/User/Documents/synthetic_personal_finance_dataset.csv", sep=";")
+
+target_col = "has_loan"
+leakage_cols = [
+    "loan_type",
+    "loan_amount_usd",
+    "loan_term_months",
+    "monthly_emi_usd",
+    "loan_interest_rate_pct",
+]
+drop_non_feature_cols = ["user_id", "record_date"]
+drop_cols = [target_col] + [
+    c for c in (leakage_cols + drop_non_feature_cols) if c in df.columns
+]
+
+X = df.drop(columns=drop_cols)
+y = df[target_col].map({"No": 0, "Yes": 1})
+
+# 2. Split 80:20 yang sama persis
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=428,
+    stratify=y,
+)
+
+y_pred = final_pipeline.predict(X_test)
+y_proba = final_pipeline.predict_proba(X_test)[:, 1]
+
+# 3. Permutation importance pada data test
+perm = permutation_importance(
+    final_pipeline,
+    X_test,
+    y_test,
+    n_repeats=10,
+    random_state=428,
+    scoring="roc_auc",
+    n_jobs=-1,
+)
+
+imp_df = pd.DataFrame(
+    {
+        "feature": X_test.columns,
+        "importance_mean": perm.importances_mean, 
+        "importance_std": perm.importances_std,
+    }
+).sort_values("importance_mean", ascending=False)
+
+print("=== Top Permutation Importance (penurunan ROC-AUC) ===")
+print(imp_df.to_string(index=False))
+
+# 4. Audit fairness sederhana per kelompok sensitif/demografis
+sensitive_cols = [c for c in ["gender", "region", "employment_status"] if c in X_test.columns]
+
+for col in sensitive_cols:
+    rows = []
+    for grp, idx in X_test.groupby(col, dropna=False).groups.items():
+        y_t = y_test.loc[idx]
+        y_p = pd.Series(y_pred, index=X_test.index).loc[idx]
+        y_pr = pd.Series(y_proba, index=X_test.index).loc[idx]
+
+        tn, fp, fn, tp = confusion_matrix(y_t, y_p, labels=[0, 1]).ravel()
+        tpr = tp / (tp + fn) if (tp + fn) else np.nan
+        fpr = fp / (fp + tn) if (fp + tn) else np.nan
+        auc = roc_auc_score(y_t, y_pr) if y_t.nunique() > 1 else np.nan
+
+        rows.append(
+            {
+                "group": grp,
+                "n": len(idx),
+                "pred_yes_rate": round(float(y_p.mean()), 4),
+                "tpr_recall": round(float(tpr), 4) if pd.notna(tpr) else np.nan,
+                "fpr": round(float(fpr), 4) if pd.notna(fpr) else np.nan,
+                "roc_auc": round(float(auc), 4) if pd.notna(auc) else np.nan,
+            }
+        )
+
+    print(f"\n=== Fairness Audit: {col} ===")
+    print(pd.DataFrame(rows).to_string(index=False))
