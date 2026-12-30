@@ -16,7 +16,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-# 1. Baca data & buang kolom bocor
+
 df = pd.read_csv("C:/Users/User/Documents/synthetic_personal_finance_dataset.csv", sep=";")
 
 target_col = "has_loan"
@@ -35,7 +35,7 @@ drop_cols = [target_col] + [
 X = df.drop(columns=drop_cols)
 y = df[target_col].map({"No": 0, "Yes": 1})
 
-# 2. Split 80:20 yang sama persis
+# split data
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -47,7 +47,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 num_cols = X_train.select_dtypes(include=np.number).columns.tolist()
 cat_cols = X_train.select_dtypes(exclude=np.number).columns.tolist()
 
-# 3. Preprocessor (sparse_output=False agar aman untuk HistGradientBoosting)
+# Preprocessor untuk HistGradientBoosting
 numeric_pipe = Pipeline(
     steps=[
         ("imputer", SimpleImputer(strategy="median")),
@@ -70,7 +70,6 @@ preprocessor = ColumnTransformer(
     remainder="drop",
 )
 
-# 4. Pipeline final (pemenang komparasi)
 final_pipeline = Pipeline(
     steps=[
         ("preprocessor", preprocessor),
@@ -78,13 +77,13 @@ final_pipeline = Pipeline(
     ]
 )
 
-# 5. Fit hanya di data train, lalu evaluasi menyeluruh di data test
+# evaluasi menyeluruh di data test
 final_pipeline.fit(X_train, y_train)
 
 y_pred = final_pipeline.predict(X_test)
 y_proba = final_pipeline.predict_proba(X_test)[:, 1]
 
-print("=== Evaluasi Akhir (HistGradientBoostingClassifier) ===")
+print("Evaluasi Akhir (HistGradientBoostingClassifier)")
 print(f"Accuracy : {accuracy_score(y_test, y_pred):.4f}")
 print(f"F1-score : {f1_score(y_test, y_pred):.4f}")
 print(f"ROC-AUC  : {roc_auc_score(y_test, y_proba):.4f}")
@@ -94,7 +93,7 @@ print(
     classification_report(y_test, y_pred, target_names=["No", "Yes"]),
 )
 
-# 6. Simpan pipeline final
-out_path = Path(__file__).resolve().parent / "final_hasloan_pipeline.joblib"
+# Simpan pipeline final
+out_path = Path(__file__).resolve().parent / "final_has_loan_pipeline.joblib"
 joblib.dump(final_pipeline, out_path)
 print(f"\nModel final tersimpan di: {out_path}")

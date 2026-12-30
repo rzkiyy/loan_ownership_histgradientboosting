@@ -17,7 +17,7 @@ summary["skew"] = df[num_cols].skew()
 print("\nSummary numeric:\n", summary.sort_values("skew", ascending=False).head(8))
  
 # leakage data
-# 1. Cek apakah loan_type kosong selalu berpasangan dengan has_loan == "No"
+# apakah loan_type kosong selalu berpasangan dengan has_loan == "No"
 ct = pd.crosstab(
     df["has_loan"],
     df["loan_type"].fillna("MISSING"),
@@ -25,7 +25,7 @@ ct = pd.crosstab(
 )
 print("\nCrosstab has_loan vs loan_type:\n", ct)
 
-# 2. Cek apakah kolom pinjaman lain bernilai 0 saat has_loan == "No"
+# 2. apakah kolom pinjaman lain bernilai 0 saat has_loan == "No"
 kolom_pinjaman = [
     "loan_amount_usd",
     "loan_term_months",

@@ -6,12 +6,12 @@ from sklearn.inspection import permutation_importance
 from sklearn.metrics import confusion_matrix, roc_auc_score
 from sklearn.model_selection import train_test_split
 
-# 1. Muat pipeline final yang sudah disimpan di tahap 04
+# pipeline final yang sudah disimpan di tahap 04
 base_dir = Path(__file__).resolve().parent
-model_path = base_dir / "final_hasloan_pipeline.joblib"
+model_path = base_dir / "final_has_loan_pipeline.joblib"
 final_pipeline = joblib.load(model_path)
 
-# 1. Baca data & buang kolom bocor
+# baca data & buang kolom bocor
 df = pd.read_csv("C:/Users/User/Documents/synthetic_personal_finance_dataset.csv", sep=";")
 
 target_col = "has_loan"
@@ -30,7 +30,7 @@ drop_cols = [target_col] + [
 X = df.drop(columns=drop_cols)
 y = df[target_col].map({"No": 0, "Yes": 1})
 
-# 2. Split 80:20 yang sama persis
+# Split data
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -42,7 +42,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 y_pred = final_pipeline.predict(X_test)
 y_proba = final_pipeline.predict_proba(X_test)[:, 1]
 
-# 3. Permutation importance pada data test
+# Permutation importance pada data test
 perm = permutation_importance(
     final_pipeline,
     X_test,
@@ -64,7 +64,7 @@ imp_df = pd.DataFrame(
 print("=== Top Permutation Importance (penurunan ROC-AUC) ===")
 print(imp_df.to_string(index=False))
 
-# 4. Audit fairness sederhana per kelompok sensitif/demografis
+# Audit fairness sederhana per kelompok 
 sensitive_cols = [c for c in ["gender", "region", "employment_status"] if c in X_test.columns]
 
 for col in sensitive_cols:
@@ -90,5 +90,5 @@ for col in sensitive_cols:
             }
         )
 
-    print(f"\n=== Fairness Audit: {col} ===")
+    print(f"\nFairness Audit: {col}")
     print(pd.DataFrame(rows).to_string(index=False))

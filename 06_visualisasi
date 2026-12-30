@@ -60,7 +60,7 @@ fair_emp = pd.DataFrame(
     }
 )
 
-# Palet utama: Merah, Biru, Kuning
+# Palet 
 MERAH = "#ef4444"
 BIRU = "#2563eb"
 KUNING = "#eab308"
@@ -84,9 +84,7 @@ plt.rcParams.update(
 out_dir = Path(__file__).resolve().parent / "output"
 out_dir.mkdir(parents=True, exist_ok=True)
 
-# ---------------------------------------------------------
 # 1. Perbandingan Model
-# ---------------------------------------------------------
 fig, ax = plt.subplots(figsize=(10.5, 5.8), dpi=160)
 x = np.arange(len(comp_df))
 w = 0.25
@@ -126,9 +124,7 @@ path_a = out_dir / "06a_grafik_perbandingan_model.png"
 plt.savefig(path_a, dpi=160, facecolor=BG_LIGHT)
 plt.close(fig)
 
-# ---------------------------------------------------------
 # 2. Finalisasi Pipeline Model Terpilih
-# ---------------------------------------------------------
 fig, (ax_cm, ax_kpi) = plt.subplots(
     1, 2, figsize=(11, 5.2), dpi=160, gridspec_kw={"width_ratios": [1.35, 1]}
 )
@@ -194,9 +190,7 @@ path_b = out_dir / "06b_grafik_finalisasi_pipeline.png"
 plt.savefig(path_b, dpi=160, facecolor=BG_LIGHT)
 plt.close(fig)
 
-# ---------------------------------------------------------
 # 3. Interpretasi & Fairness Data
-# ---------------------------------------------------------
 fig, (ax_imp, ax_fair) = plt.subplots(1, 2, figsize=(13.5, 5.8), dpi=160)
 
 imp_colors = [
